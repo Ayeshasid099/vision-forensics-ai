@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>VisionForensics AI — Upload</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 400px; margin: 40px auto; background: #fff; padding: 24px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    h2 { margin-bottom: 12px; }
+    label { margin-top: 12px; display: block; }
+    button { margin-top: 20px; width: 100%; padding: 10px; font-size: 16px; background: #567ace; color: #fff; border: none; border-radius: 3px; cursor: pointer; }
+    #wait { display: none; color: #567ace; margin: 18px 0; text-align: center; }
+    #preview img { max-width: 100%; margin-top: 16px; border-radius: 4px; }
+    pre { background: #f3f3f3; padding: 14px; border-radius: 6px; margin-top: 18px; min-height: 70px; }
+    select, input[type=file] { width: 100%; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h2>VisionForensics AI</h2>
+  <label for="imgfile">Select image:</label>
+  <input type="file" id="imgfile" accept="image/*" />
+  
+  <label for="modelSelect">Choose model:</label>
+  <select id="modelSelect"></select>
+  
+  <button id="send">Analyze</button>
+  <div id="wait">Processing, please wait...</div>
+  <div id="preview"></div>
+  <pre id="result">No result yet.</pre>
+  
+  <script>
+    // Fetch and populate model list
+    async function loadModels() {
+      const res = await fetch('/models');
+      const data = await res.json();
+      const select = document.getElementById('modelSelect');
+      select.innerHTML = "";
+      (data.available_models || []).forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        select.appendChild(opt);
+      });
+    }
+    loadModels();
+
+    document.getElementById('send').onclick = async () => {
+      const fileInput = document.getElementById('imgfile');
+      const model = document.getElementById('modelSelect').value;
+      if (!fileInput.files.length) return alert('Choose an image first');
+      const file = fileInput.files[0];
+      const fd = new FormData();
+      fd.append('image', file);
+
+      // Show preview and processing message
+      document.getElementById('preview').innerHTML =
+        `<img src="${URL.createObjectURL(file)}" />`;
+      document.getElementById('wait').style.display = 'block';
+      document.getElementById('result').textContent = '';
+
+      try {
+        const resp = await fetch(`/analyze?model=${encodeURIComponent(model)}`,
+          { method: 'POST', body: fd });
+        const data = await resp.json();
+        document.getElementById('wait').style.display = 'none';
+        document.getElementById('result').textContent = 
+          resp.ok && data.output ? JSON.stringify(data.output, null, 2)
+          : "Error: " + (data.error || 'No output');
+      } catch (err) {
+        document.getElementById('wait').style.display = 'none';
+        document.getElementById('result').textContent = 'Request failed.';
+      }
+    };
+  </script>
+</body>
+</html>
